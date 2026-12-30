@@ -672,11 +672,11 @@
         gains[id] = { gain, volScale };
       };
 
-      makeChannel('bandpass', 1800, 0.55, 0.22, 'rain');
-      makeChannel('lowpass', 420, 1.4, 0.26, 'wind');
-      makeChannel('lowpass', 160, 0.8, 0.42, 'hearth');
-      makeChannel('highpass', 3200, 0.7, 0.04, 'vinyl');
-      document.getElementById('audioHint').textContent = 'live Web Audio synth';
+      makeChannel('bandpass', 1400, 0.45, 0.85, 'rain');
+      makeChannel('lowpass', 520, 1.2, 0.95, 'wind');
+      makeChannel('lowpass', 220, 0.9, 1.35, 'hearth');
+      makeChannel('bandpass', 2400, 0.6, 0.35, 'vinyl');
+      document.getElementById('audioHint').textContent = 'live (unmute phone switch!)';
     }
 
     document.querySelectorAll('input[data-ch]').forEach((sl) => {
@@ -685,7 +685,7 @@
         const ch = e.target.dataset.ch;
         const v = Number(e.target.value) / 100;
         const g = gains[ch];
-        if (g) g.gain.gain.setTargetAtTime(v * v * g.volScale, actx.currentTime, 0.08);
+        if (g) g.gain.gain.setTargetAtTime(Math.min(1.0, Math.pow(v, 1.15) * g.volScale), actx.currentTime, 0.05);
       });
     });
   </script>

@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Quiet Hour — Ambient Daylight & Focus Room</title>
+  <style>
+    :root {
+      --ink: #f6f2ea;
+      --ink-dim: rgba(246, 242, 234, 0.72);
+      --glass: rgba(12, 16, 28, 0.34);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --accent: #f3c68f;
+      --font-serif: "Georgia", "Iowan Old Style", "Palatino Linotype", serif;
+      --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100dvh;
+      width: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      background: #0d1323;
+      user-select: none;
+    }
+
+    /* Full-bleed generative sky */
+    .sky {
+      position: fixed;
+      inset: 0;
+      transition: background 1.6s ease;
+      z-index: 0;
+    }
+
+    canvas#stars {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+      transition: opacity 1.4s ease;
+    }
+
+    svg#horizon {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .app {
+      position: relative;
+      z-index: 5;
+      min-height: 100dvh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      padding: clamp(14px, 3vw, 34px);
+      gap: 12px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      font-size: clamp(1.15rem, 2vw, 1.5rem);
+    }
+
+    .phase-pill {
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      color: var(--ink-dim);
+    }
+
+    .cities {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .city-btn {
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      color: var(--ink-dim);
+      font-size: 0.78rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: all 0.22s ease;
+    }
+
+    .city-btn:hover { color: var(--ink); border-color: rgba(255,255,255,0.34); }
+    .city-btn.active {
+      color: #161824;
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding-bottom: 10vh;
+      gap: 10px;
+    }
+
+    .clock {
+      font-family: var(--font-serif);
+      font-size: clamp(3.4rem, 11vw, 7.6rem);
+      font-weight: 400;
+      letter-spacing: 0.02em;
+      line-height: 1;
+      text-shadow: 0 8px 40px rgba(0,0,0,0.32);
+    }
+
+    .location-meta {
+      font-size: 0.92rem;
+      color: var(--ink-dim);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .poem {
+      max-width: 520px;
+      margin-top: 14px;
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: clamp(0.95rem, 1.5vw, 1.12rem);
+      color: rgba(246, 242, 234, 0.88);
+      line-height: 1.55;
+      min-height: 2.8em;
+      text-shadow: 0 2px 14px rgba(0,0,0,0.35);
+      transition: opacity 0.6s ease;
+    }
+
+    /* Bottom controls */
+    .dock {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 14px;
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 760px) {
+      .dock { grid-template-columns: 1fr; }
+      main { padding-bottom: 2vh; }
+    }
+
+    .panel {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 18px;
+      padding: 14px 18px;
+    }
+
+    .panel-title {
+      font-size: 0.68rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ink-dim);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mixer {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 520px) {
+      .mixer { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .channel {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--ink-dim);
+    }
+
+    .channel input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.22);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .channel input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+    }
+
+    .focus-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .timer-readout {
+      font-family: var(--font-serif);
+      font-size: 1.9rem;
+      letter-spacing: 0.04em;
+      min-width: 92px;
+    }
+
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .btn {
+      border: 1px solid var(--glass-border);
+      background: rgba(255,255,255,0.08);
+      color: var(--ink);
+      font-size: 0.78rem;
+      padding: 7px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn:hover { background: rgba(255,255,255,0.18); }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #161824;
+      font-weight: 600;
+    }
+
+    .scrub-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 0.72rem;
+      color: var(--ink-dim);
+    }
+
+    .scrub-wrap input {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="sky" id="sky"></div>
+  <canvas id="stars"></canvas>
+
+  <svg id="horizon" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice">
+    <defs>
+      <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#fff4d6" stop-opacity="0.95" />
+        <stop offset="30%" stop-color="#ffd08a" stop-opacity="0.45" />
+        <stop offset="100%" stop-color="#ffd08a" stop-opacity="0" />
+      </radialGradient>
+      <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#eef3ff" stop-opacity="0.92" />
+        <stop offset="45%" stop-color="#9cb7f5" stop-opacity="0.28" />
+        <stop offset="100%" stop-color="#9cb7f5" stop-opacity="0" />
+      </radialGradient>
+    </defs>
+
+    <!-- Celestial body -->
+    <g id="celestial">
+      <circle id="bodyHalo" cx="720" cy="360" r="170" fill="url(#sunGlow)" />
+      <circle id="bodyCore" cx="720" cy="360" r="34" fill="#fff7e2" />
+    </g>
+
+    <!-- Subtle drifting clouds -->
+    <g id="clouds" opacity="0.22" fill="#ffffff">
+      <ellipse cx="260" cy="280" rx="140" ry="22" />
+      <ellipse cx="320" cy="268" rx="90" ry="18" />
+      <ellipse cx="1080" cy="230" rx="160" ry="24" />
+      <ellipse cx="1140" cy="218" rx="100" ry="17" />
+      <ellipse cx="760" cy="310" rx="120" ry="16" />
+    </g>
+
+    <!-- Layered mountains -->
+    <path id="ridgeFar" d="M0,710 Q180,620 360,670 T740,635 T1120,660 T1440,625 L1440,900 L0,900 Z" fill="#182236" opacity="0.6" />
+    <path id="ridgeMid" d="M0,760 Q240,685 490,740 T980,705 T1440,735 L1440,900 L0,900 Z" fill="#111827" opacity="0.82" />
+    <path id="ridgeNear" d="M0,815 Q320,760 660,810 T1440,785 L1440,900 L0,900 Z" fill="#090d16" />
+  </svg>
+
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>The Quiet Hour</h1>
+        <span class="phase-pill" id="phaseLabel">Twilight</span>
+      </div>
+      <nav class="cities" id="cityBar"></nav>
+    </header>
+
+    <main>
+      <div class="clock" id="clock">--:--</div>
+      <div class="location-meta" id="meta">Singapore · Live solar sky</div>
+      <p class="poem" id="poem">Stay for a breath. Let the sky carry the hour while your mind clears the desk.</p>
+    </main>
+
+    <section class="dock">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Ambient Soundscape (Web Audio — Zero Files)</span>
+          <span id="audioHint">move any slider to listen</span>
+        </div>
+        <div class="mixer">
+          <label class="channel">
+            <span>Soft Rain</span>
+            <input type="range" min="0" max="100" value="0" data-ch="rain" />
+          </label>
+          <label class="channel">
+            <span>Pine Wind</span>
+            <input type="range" min="0" max="100" value="0" data-ch="wind" />
+          </label>
+          <label class="channel">
+            <span>Warm Hearth</span>
+            <input type="range" min="0" max="100" value="0" data-ch="hearth" />
+          </label>
+          <label class="channel">
+            <span>Night Vinyl</span>
+            <input type="range" min="0" max="100" value="0" data-ch="vinyl" />
+          </label>
+        </div>
+        <div class="scrub-wrap">
+          <span>Sky preview:</span>
+          <input type="range" id="timeScrub" min="0" max="1439" value="0" />
+          <button class="btn" id="liveBtn" style="padding:3px 9px;font-size:0.7rem;">Live</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Focus Ritual</span>
+          <span id="sessionCount">0 completed</span>
+        </div>
+        <div class="focus-row">
+          <div class="timer-readout" id="timer">25:00</div>
+          <div class="btn-row">
+            <button class="btn primary" id="startBtn">Start</button>
+            <button class="btn" id="resetBtn">Reset</button>
+            <button class="btn" id="shortBtn">15m</button>
+            <button class="btn" id="longBtn">25m</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const CITIES = [
+      { id: 'sg', name: 'Singapore', tz: 'Asia/Singapore', lat: 1.35 },
+      { id: 'tyo', name: 'Kyoto', tz: 'Asia/Tokyo', lat: 35.01 },
+      { id: 'lon', name: 'London', tz: 'Europe/London', lat: 51.51 },
+      { id: 'rek', name: 'Reykjavik', tz: 'Atlantic/Reykjavik', lat: 64.15 },
+      { id: 'nyc', name: 'New York', tz: 'America/New_York', lat: 40.71 },
+    ];
+
+    const LINES = {
+      night: [
+        'Midnight belongs to the people who stopped hurrying and started noticing the stars.',
+        'Nothing loud is required of you here. Even the mountains are resting.',
+      ],
+      dawn: [
+        'Before the inbox wakes up, the sky paints one draft meant only for early eyes.',
+        'A quiet morning feels like turning to a clean page with a warm cup waiting.',
+      ],
+      day: [
+        'One small honest thing finished well beats ten noisy tabs left half-open.',
+        'Keep the pace gentle. Clarity arrives when you stop chasing it.',
+      ],
+      golden: [
+        'Golden hour forgives the unfinished list and turns ordinary roofs into amber.',
+        'Light slows down right before dusk—borrow a little of its patience.',
+      ],
+      blue: [
+        'Between sunset and night, the whole city sounds like a held breath.',
+        'Close one door gently. Leave the lamp on for whatever you love making next.',
+      ],
+      complete: [
+        'Session complete. Look up from the screen—you just bought back twenty-five real minutes.',
+        'Well kept. Rest your eyes on the horizon before starting the next quiet hour.',
+      ],
+    };
+
+    let activeCity = CITIES[0];
+    let manualMinutes = null;
+    let completed = 0;
+    let lastPhase = null;
+
+    // Build city buttons
+    const cityBar = document.getElementById('cityBar');
+    CITIES.forEach((city) => {
+      const b = document.createElement('button');
+      b.className = 'city-btn' + (city.id === activeCity.id ? ' active' : '');
+      b.textContent = city.name;
+      b.onclick = () => {
+        activeCity = city;
+        manualMinutes = null;
+        document.querySelectorAll('.city-btn').forEach((el) => el.classList.remove('active'));
+        b.classList.add('active');
+        renderSky();
+      };
+      cityBar.appendChild(b);
+    });
+
+    // Stars canvas
+    const starCanvas = document.getElementById('stars');
+    const sctx = starCanvas.getContext('2d');
+    const stars = Array.from({ length: 140 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.72,
+      r: Math.random() * 1.45 + 0.35,
+      a: Math.random() * 0.65 + 0.25,
+      s: Math.random() * 0.004 + 0.001,
+    }));
+
+    function resizeStars() {
+      starCanvas.width = window.innerWidth * devicePixelRatio;
+      starCanvas.height = window.innerHeight * devicePixelRatio;
+    }
+    window.addEventListener('resize', resizeStars);
+    resizeStars();
+
+    function drawStars(t) {
+      sctx.clearRect(0, 0, starCanvas.width, starCanvas.height);
+      const w = starCanvas.width, h = starCanvas.height;
+      for (const st of stars) {
+        const twinkle = st.a * (0.68 + 0.32 * Math.sin(t * st.s + st.x * 30));
+        sctx.fillStyle = `rgba(240,244,255,${twinkle.toFixed(3)})`;
+        sctx.beginPath();
+        sctx.arc(st.x * w, st.y * h, st.r * devicePixelRatio, 0, Math.PI * 2);
+        sctx.fill();
+      }
+      // Subtle cloud drift
+      const drift = (t * 0.006) % 1440;
+      document.getElementById('clouds').setAttribute('transform', `translate(${(drift - 720) * 0.14}, 0)`);
+      requestAnimationFrame(drawStars);
+    }
+    requestAnimationFrame(drawStars);
+
+    function getCityMinutes(tz) {
+      const now = new Date();
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false,
+      }).formatToParts(now);
+      const h = Number(parts.find((p) => p.type === 'hour').value) % 24;
+      const m = Number(parts.find((p) => p.type === 'minute').value);
+      return h * 60 + m;
+    }
+
+    function skyForMinutes(mins) {
+      const h = mins / 60;
+      if (h < 5 || h >= 21.2) {
+        return {
+          phase: 'night',
+          label: 'Midnight Stillness',
+          bg: 'linear-gradient(180deg, #070b17 0%, #101933 52%, #1d2849 100%)',
+          stars: 1, clouds: 0.08, isMoon: true,
+          far: '#0f1628', mid: '#0a0f1c', near: '#05070e',
+        };
+      }
+      if (h < 7.2) {
+        return {
+          phase: 'dawn',
+          label: 'First Light',
+          bg: 'linear-gradient(180deg, #1f2a52 0%, #5c4b74 44%, #d98d73 78%, #f6cfa0 100%)',
+          stars: 0.25, clouds: 0.26, isMoon: false,
+          far: '#342c49', mid: '#211c33', near: '#110f1d',
+        };
+      }
+      if (h < 16.8) {
+        return {
+          phase: 'day',
+          label: 'Clear Daylight',
+          bg: 'linear-gradient(180deg, #1c4e80 0%, #4883b4 48%, #9ac4dc 84%, #dbeaf2 100%)',
+          stars: 0, clouds: 0.34, isMoon: false,
+          far: '#446888', mid: '#284560', near: '#14273a',
+        };
+      }
+      if (h < 19.1) {
+        return {
+          phase: 'golden',
+          label: 'Golden Hour',
+          bg: 'linear-gradient(180deg, #273d6c 0%, #8c5268 42%, #dd7d52 76%, #f8c47f 100%)',
+          stars: 0.12, clouds: 0.30, isMoon: false,
+          far: '#4c3448', mid: '#2d1e30', near: '#150f19',
+        };
+      }
+      return {
+        phase: 'blue',
+        label: 'Blue Hour',
+        bg: 'linear-gradient(180deg, #0f1b38 0%, #243b6b 48%, #485b8f 82%, #7c6f96 100%)',
+        stars: 0.65, clouds: 0.16, isMoon: true,
+        far: '#1d2744', mid: '#12182d', near: '#090c18',
+      };
+    }
+
+    function renderSky() {
+      const mins = manualMinutes !== null ? manualMinutes : getCityMinutes(activeCity.tz);
+      const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+      const mm = String(mins % 60).padStart(2, '0');
+      const sky = skyForMinutes(mins);
+
+      document.getElementById('clock').textContent = `${hh}:${mm}`;
+      document.getElementById('meta').textContent =
+        `${activeCity.name} · ${manualMinutes !== null ? 'Preview sky' : 'Live solar sky'}`;
+      document.getElementById('phaseLabel').textContent = sky.label;
+      document.getElementById('sky').style.background = sky.bg;
+      starCanvas.style.opacity = sky.stars;
+      document.getElementById('clouds').setAttribute('opacity', sky.clouds);
+      document.getElementById('ridgeFar').setAttribute('fill', sky.far);
+      document.getElementById('ridgeMid').setAttribute('fill', sky.mid);
+      document.getElementById('ridgeNear').setAttribute('fill', sky.near);
+
+      // Position sun or moon along smooth arc
+      const progress = sky.isMoon
+        ? (((mins / 60) + 24 - 19) % 12) / 12
+        : Math.max(0, Math.min(1, ((mins / 60) - 5.5) / 13.5));
+      const cx = 180 + progress * 1080;
+      const cy = 460 - Math.sin(progress * Math.PI) * 320;
+      const halo = document.getElementById('bodyHalo');
+      const core = document.getElementById('bodyCore');
+      halo.setAttribute('cx', cx); halo.setAttribute('cy', cy);
+      core.setAttribute('cx', cx); core.setAttribute('cy', cy);
+      halo.setAttribute('fill', sky.isMoon ? 'url(#moonGlow)' : 'url(#sunGlow)');
+      core.setAttribute('fill', sky.isMoon ? '#eef3ff' : '#fff6de');
+      core.setAttribute('r', sky.isMoon ? 24 : 34);
+
+      if (manualMinutes === null) {
+        document.getElementById('timeScrub').value = mins;
+      }
+      if (sky.phase !== lastPhase) {
+        lastPhase = sky.phase;
+        const pool = LINES[sky.phase];
+        document.getElementById('poem').textContent = pool[Math.floor(Math.random() * pool.length)];
+      }
+    }
+
+    document.getElementById('timeScrub').addEventListener('input', (e) => {
+      manualMinutes = Number(e.target.value);
+      renderSky();
+    });
+    document.getElementById('liveBtn').onclick = () => {
+      manualMinutes = null;
+      renderSky();
+    };
+    renderSky();
+    setInterval(renderSky, 10000);
+
+    // Focus Ritual timer
+    let duration = 25 * 60;
+    let remaining = duration;
+    let interval = null;
+
+    function updateTimer() {
+      const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+      const s = String(remaining % 60).padStart(2, '0');
+      document.getElementById('timer').textContent = `${m}:${s}`;
+    }
+
+    document.getElementById('startBtn').onclick = () => {
+      if (interval) {
+        clearInterval(interval); interval = null;
+        document.getElementById('startBtn').textContent = 'Resume';
+        return;
+      }
+      document.getElementById('startBtn').textContent = 'Pause';
+      interval = setInterval(() => {
+        remaining--;
+        updateTimer();
+        if (remaining <= 0) {
+          clearInterval(interval); interval = null;
+          completed++;
+          document.getElementById('sessionCount').textContent = `${completed} completed`;
+          document.getElementById('startBtn').textContent = 'Start';
+          const pool = LINES.complete;
+          document.getElementById('poem').textContent = pool[completed % pool.length];
+          remaining = duration;
+          updateTimer();
+        }
+      }, 1000);
+    };
+    document.getElementById('resetBtn').onclick = () => {
+      clearInterval(interval); interval = null;
+      remaining = duration; updateTimer();
+      document.getElementById('startBtn').textContent = 'Start';
+    };
+    document.getElementById('shortBtn').onclick = () => {
+      clearInterval(interval); interval = null;
+      duration = 15 * 60; remaining = duration; updateTimer();
+      document.getElementById('startBtn').textContent = 'Start';
+    };
+    document.getElementById('longBtn').onclick = () => {
+      clearInterval(interval); interval = null;
+      duration = 25 * 60; remaining = duration; updateTimer();
+      document.getElementById('startBtn').textContent = 'Start';
+    };
+
+    // Procedural Web Audio soundscape (100% zero external files)
+    let actx = null;
+    const gains = {};
+
+    function ensureAudio() {
+      if (actx) {
+        if (actx.state === 'suspended') actx.resume();
+        return;
+      }
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      const bufSize = actx.sampleRate * 3;
+      const noiseBuf = actx.createBuffer(1, bufSize, actx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+
+      const makeChannel = (type, freq, q, volScale, id) => {
+        const src = actx.createBufferSource();
+        src.buffer = noiseBuf;
+        src.loop = true;
+        const filter = actx.createBiquadFilter();
+        filter.type = type;
+        filter.frequency.value = freq;
+        filter.Q.value = q;
+        const gain = actx.createGain();
+        gain.gain.value = 0;
+        src.connect(filter).connect(gain).connect(actx.destination);
+        src.start();
+        gains[id] = { gain, volScale };
+      };
+
+      makeChannel('bandpass', 1800, 0.55, 0.22, 'rain');
+      makeChannel('lowpass', 420, 1.4, 0.26, 'wind');
+      makeChannel('lowpass', 160, 0.8, 0.42, 'hearth');
+      makeChannel('highpass', 3200, 0.7, 0.04, 'vinyl');
+      document.getElementById('audioHint').textContent = 'live Web Audio synth';
+    }
+
+    document.querySelectorAll('input[data-ch]').forEach((sl) => {
+      sl.addEventListener('input', (e) => {
+        ensureAudio();
+        const ch = e.target.dataset.ch;
+        const v = Number(e.target.value) / 100;
+        const g = gains[ch];
+        if (g) g.gain.gain.setTargetAtTime(v * v * g.volScale, actx.currentTime, 0.08);
+      });
+    });
+  </script>
+</body>
+</html>
